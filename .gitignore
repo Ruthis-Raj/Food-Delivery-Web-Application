@@ -1,0 +1,11 @@
+venv/
+node_modules/
+db.sqlite3
+__pycache__/
+media/
+dist/
+
+# secrets and local data
+.env
+backend/media/
+backend/staticfiles/
