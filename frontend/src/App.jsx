@@ -23,7 +23,6 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
-import ManageOrders from './pages/ManageOrders';
 import ManageCoupons from './pages/ManageCoupons';
 
 // Customer pages: not logged in -> customer login page first; other roles -> their portal
@@ -78,7 +77,6 @@ export default function App() {
         <Route path='/admin/login' element={<AdminLogin />} />
         <Route path='/admin/forgot-password' element={<ForgotPassword role='admin' />} />
         <Route path='/dashboard' element={<ProtectedRoute role='admin'><AdminDashboard /></ProtectedRoute>} />
-        <Route path='/manage-orders' element={<ProtectedRoute role='admin'><ManageOrders /></ProtectedRoute>} />
         <Route path='/coupons' element={<ProtectedRoute role='admin'><ManageCoupons /></ProtectedRoute>} />
 
         <Route path='*' element={<Navigate to='/' replace />} />

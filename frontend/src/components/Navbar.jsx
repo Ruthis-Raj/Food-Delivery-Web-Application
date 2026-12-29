@@ -41,7 +41,6 @@ export default function Navbar() {
         ) : role === 'admin' ? (
           <>
             <Link to='/dashboard'>Dashboard</Link>
-            <Link to='/manage-orders'>All Orders</Link>
             <Link to='/coupons'>Coupons</Link>
             <Link to='/profile'>Account</Link>
             <button className='logout-btn' onClick={logout}>Logout (Admin)</button>

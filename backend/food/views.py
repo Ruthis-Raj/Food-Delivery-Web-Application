@@ -390,7 +390,7 @@ def _dashboard_stats(base_orders, rest=None):
         'top_dish_today': top_dish(today_real),
         'top_dish_overall': top_dish(real),
         'new_orders': base_orders.filter(status='PLACED').count(),
-        'in_progress': base_orders.filter(status__in=['PREPARING', 'OUT_FOR_DELIVERY']).count(),
+        'in_progress': base_orders.filter(status__in=['RIDER_ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']).count(),
         'total_orders': real.count(),
         'total_sales': all_agg['sales'] or 0,
         'total_gst': all_agg['gst'] or 0,
@@ -495,8 +495,9 @@ class RestaurantOrderStatus(generics.UpdateAPIView):
         new_status = s.validated_data['status']
         if order.status == 'CANCELLED':
             raise ValidationError('This order was cancelled and cannot be changed.')
-        if new_status != order.status:
-            order.set_status(new_status)
+        if new_status != order.status and not order.hotel_update(new_status):
+            raise ValidationError('Follow the order: rider accepts, then Preparing, then Out for delivery. '
+                                  'The rider marks it Delivered.')
         return Response(OrderSerializer(orders_queryset().get(pk=order.pk), context={'request': request}).data)
 
 
@@ -514,8 +515,8 @@ class RiderDashboardView(APIView):
             'is_rider_online': profile.is_rider_online,
             'vehicle_type': profile.vehicle_type,
             'vehicle_number': profile.vehicle_number,
-            'active_count': mine.filter(status__in=['PLACED', 'PREPARING', 'OUT_FOR_DELIVERY']).count(),
-            'available_count': Order.objects.filter(rider__isnull=True, status__in=['PLACED', 'PREPARING']).count(),
+            'active_count': mine.filter(status__in=['RIDER_ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']).count(),
+            'available_count': Order.objects.filter(rider__isnull=True, status__in=['PLACED', 'PREPARING', 'OUT_FOR_DELIVERY']).count(),
             'delivered_today': delivered_today.count(),
             'total_delivered': delivered.count(),
             'earnings_today': delivered_today.aggregate(s=Sum('delivery_fee'))['s'] or 0,
@@ -543,7 +544,7 @@ class RiderAvailableOrdersView(generics.ListAPIView):
 
     def get_queryset(self):
         return (orders_queryset()
-                .filter(rider__isnull=True, status__in=['PLACED', 'PREPARING'])
+                .filter(rider__isnull=True, status__in=['PLACED', 'PREPARING', 'OUT_FOR_DELIVERY'])
                 .order_by('-created_at'))
 
 
@@ -556,7 +557,7 @@ class RiderMyOrdersView(generics.ListAPIView):
         qs = orders_queryset().filter(rider=self.request.user).order_by('-created_at')
         state = self.request.query_params.get('state')
         if state == 'active':
-            qs = qs.filter(status__in=['PLACED', 'PREPARING', 'OUT_FOR_DELIVERY'])
+            qs = qs.filter(status__in=['RIDER_ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY'])
         elif state == 'completed':
             qs = qs.filter(status='DELIVERED')
         return qs
@@ -572,12 +573,12 @@ class RiderAcceptOrderView(APIView):
             order = generics.get_object_or_404(Order.objects.select_for_update(), pk=pk)
             if order.rider_id is not None:
                 raise ValidationError('Another rider already accepted this delivery.')
-            if order.status not in ('PLACED', 'PREPARING'):
+            if order.status not in ('PLACED', 'PREPARING', 'OUT_FOR_DELIVERY'):
                 raise ValidationError('This order is not available for pickup.')
             order.rider = request.user
             order.save(update_fields=['rider'])
             if order.status == 'PLACED':
-                order.set_status('PREPARING')
+                order.set_status('RIDER_ACCEPTED')
         return Response(OrderSerializer(orders_queryset().get(pk=pk), context={'request': request}).data)
 
 
@@ -587,10 +588,10 @@ class RiderOrderStatusView(APIView):
     def patch(self, request, pk):
         order = generics.get_object_or_404(Order.objects.filter(rider=request.user), pk=pk)
         new_status = request.data.get('status')
-        if new_status not in ('OUT_FOR_DELIVERY', 'DELIVERED'):
-            raise ValidationError('Riders can update status to Out for delivery or Delivered.')
-        if order.status == 'CANCELLED':
-            raise ValidationError('This order was cancelled.')
+        if new_status != 'DELIVERED':
+            raise ValidationError('Riders can only mark an order as Delivered.')
+        if order.status not in ('OUT_FOR_DELIVERY', 'DELIVERED'):
+            raise ValidationError('The hotel has not sent this order out for delivery yet.')
         if new_status != order.status:
             order.set_status(new_status)
         return Response(OrderSerializer(orders_queryset().get(pk=order.pk), context={'request': request}).data)
@@ -623,8 +624,9 @@ class AdminOrderStatus(generics.UpdateAPIView):
         new_status = s.validated_data['status']
         if order.status == 'CANCELLED':
             raise ValidationError('This order was cancelled and cannot be changed.')
-        if new_status != order.status:
-            order.set_status(new_status)
+        if new_status != order.status and not order.hotel_update(new_status):
+            raise ValidationError('Follow the order: rider accepts, then Preparing, then Out for delivery. '
+                                  'The rider marks it Delivered.')
         return Response(OrderSerializer(orders_queryset().get(pk=order.pk), context={'request': request}).data)
 
 

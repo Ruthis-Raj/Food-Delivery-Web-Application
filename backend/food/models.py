@@ -174,6 +174,7 @@ class Address(models.Model):
 class Order(models.Model):
     STATUS_CHOICES = [
         ('PLACED', 'Placed'),
+        ('RIDER_ACCEPTED', 'Accepted by rider'),
         ('PREPARING', 'Preparing'),
         ('OUT_FOR_DELIVERY', 'Out for delivery'),
         ('DELIVERED', 'Delivered'),
@@ -221,6 +222,17 @@ class Order(models.Model):
 
     def __str__(self):
         return f'Order {self.id} by {self.user.username}'
+
+    # the only moves allowed for the hotel: current status -> next status
+    HOTEL_STEPS = {'RIDER_ACCEPTED': 'PREPARING', 'PREPARING': 'OUT_FOR_DELIVERY'}
+
+    def hotel_update(self, status):
+        """Used by the restaurant and admin screens. Returns False if this move is not allowed."""
+        cancelling = status == 'CANCELLED' and self.status in ('PLACED', 'RIDER_ACCEPTED', 'PREPARING')
+        if not cancelling and self.HOTEL_STEPS.get(self.status) != status:
+            return False
+        self.set_status(status)
+        return True
 
     @property
     def can_cancel(self):

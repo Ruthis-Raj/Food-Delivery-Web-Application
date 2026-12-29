@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api, { dateTime, errorText, rows } from '../api';
 import { useToast } from '../context/ToastContext';
+import usePolling from '../hooks/usePolling';
 import Pagination from '../components/Pagination';
 import StatusTimeline from '../components/StatusTimeline';
 import BillModal from '../components/Bill';
@@ -48,6 +49,7 @@ export default function MyOrders() {
       .catch((err) => setError(errorText(err)));
 
   useEffect(() => { load(page); }, [page]);
+  usePolling(() => load(page));
 
   const replace = (updated) => setOrders((list) => list.map((o) => (o.id === updated.id ? updated : o)));
 

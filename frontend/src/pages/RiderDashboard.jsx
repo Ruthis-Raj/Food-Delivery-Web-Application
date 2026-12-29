@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import api, { dateTime, errorText, rows } from '../api';
 import { useToast } from '../context/ToastContext';
+import usePolling from '../hooks/usePolling';
 import Pagination from '../components/Pagination';
 import StatusTimeline from '../components/StatusTimeline';
 
@@ -30,6 +31,17 @@ export default function RiderDashboard() {
 
   useEffect(() => { loadStats(); }, []);
   useEffect(() => { loadOrders(); }, [tab, page]);
+  usePolling(refresh);
+
+  // notification: tell the online rider when a new order arrives
+  const lastCount = useRef(null);
+  useEffect(() => {
+    if (!stats) return;
+    if (stats.is_rider_online && lastCount.current !== null && stats.available_count > lastCount.current) {
+      showToast('New order waiting. Open Available Pickups to accept it.');
+    }
+    lastCount.current = stats.available_count;
+  }, [stats]);
 
   const toggleOnline = async () => {
     try {
@@ -57,7 +69,7 @@ export default function RiderDashboard() {
   const updateStatus = async (id, status) => {
     try {
       await api.patch(`rider/orders/${id}/status/`, { status });
-      showToast(status === 'OUT_FOR_DELIVERY' ? 'Picked up! Out for delivery.' : 'Order delivered!');
+      showToast('Order delivered!');
       refresh();
     } catch (err) {
       showToast(errorText(err), 'error');
@@ -173,9 +185,7 @@ export default function RiderDashboard() {
               </button>
             )}
             {tab === 'active' && o.status !== 'OUT_FOR_DELIVERY' && (
-              <button className='btn' onClick={() => updateStatus(o.id, 'OUT_FOR_DELIVERY')}>
-                Picked Up — Out for Delivery
-              </button>
+              <p className='muted'>Waiting for the hotel to send this order out</p>
             )}
             {tab === 'active' && o.status === 'OUT_FOR_DELIVERY' && (
               <button className='btn' onClick={() => updateStatus(o.id, 'DELIVERED')}>

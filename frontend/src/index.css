@@ -359,6 +359,7 @@ h1, h2, h3, p { margin: 0; }
   color: #374151;
 }
 .status.PLACED           { background: #dbeafe; color: #1d4ed8; }
+.status.RIDER_ACCEPTED   { background: #cffafe; color: #0e7490; }
 .status.PREPARING        { background: #fef3c7; color: #b45309; }
 .status.OUT_FOR_DELIVERY { background: #ede9fe; color: #6d28d9; }
 .status.DELIVERED        { background: #dcfce7; color: #15803d; }

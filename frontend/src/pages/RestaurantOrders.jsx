@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import api, { dateTime, errorText, rows } from '../api';
+import usePolling from '../hooks/usePolling';
 import Pagination from '../components/Pagination';
 import StatusTimeline from '../components/StatusTimeline';
 import BillModal from '../components/Bill';
 
-const STATUSES = ['PLACED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
+const STATUSES = ['PLACED', 'RIDER_ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
 const PAGE_SIZE = 8;
 
 export default function RestaurantOrders() {
@@ -21,6 +22,7 @@ export default function RestaurantOrders() {
       .catch((err) => setError(errorText(err)));
 
   useEffect(() => { load(); }, [page, filter]);
+  usePolling(load);
 
   const setStatus = async (id, status) => {
     setError('');
@@ -50,10 +52,7 @@ export default function RestaurantOrders() {
         <div key={o.id} className='order-card'>
           <div className='order-head'>
             <b>#{o.id} — {o.customer_name || o.customer} <span className='muted'>({o.phone})</span></b>
-            <select value={o.status} onChange={(e) => setStatus(o.id, e.target.value)} className='status-select'
-                    disabled={o.status === 'CANCELLED'}>
-              {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
-            </select>
+            <span className={`status ${o.status}`}>{o.status.replace(/_/g, ' ')}</span>
           </div>
           <p className='muted'>{dateTime(o.created_at)}</p>
           <StatusTimeline order={o} />
@@ -75,11 +74,15 @@ export default function RestaurantOrders() {
             {{ PAID: 'Paid', REFUNDED: 'Refunded', PENDING: 'Cash on Delivery' }[o.payment_status]}</b></p>
           <p className='order-total'>Total: Rs. {o.total} <small className='muted'>(GST Rs. {o.gst})</small></p>
           <div className='row-actions' style={{ marginTop: 10 }}>
-            {o.status === 'PLACED' && (
-              <button className='btn' onClick={() => setStatus(o.id, 'PREPARING')}>Accept &amp; Start Preparing</button>
+            {o.status === 'PLACED' && <span className='muted'>Waiting for a rider to accept</span>}
+            {o.status === 'RIDER_ACCEPTED' && (
+              <button className='btn' onClick={() => setStatus(o.id, 'PREPARING')}>Start preparing</button>
             )}
             {o.status === 'PREPARING' && (
-              <button className='btn' onClick={() => setStatus(o.id, 'OUT_FOR_DELIVERY')}>Handed to Rider</button>
+              <button className='btn' onClick={() => setStatus(o.id, 'OUT_FOR_DELIVERY')}>Send out for delivery</button>
+            )}
+            {['PLACED', 'RIDER_ACCEPTED', 'PREPARING'].includes(o.status) && (
+              <button className='btn btn-danger' onClick={() => window.confirm(`Cancel order #${o.id}?`) && setStatus(o.id, 'CANCELLED')}>Cancel order</button>
             )}
             <button className='btn btn-outline' onClick={() => setBillOf(o)}>View Bill</button>
           </div>

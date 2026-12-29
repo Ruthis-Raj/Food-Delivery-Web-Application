@@ -1,10 +1,11 @@
 import { dateTime } from '../api';
 
 const STEPS = [
-  ['PLACED', 'Order placed'],
+  ['PLACED', 'Order Placed'],
+  ['RIDER_ACCEPTED', 'Order Accepted'],
   ['PREPARING', 'Preparing'],
-  ['OUT_FOR_DELIVERY', 'Out for delivery'],
-  ['DELIVERED', 'Delivered'],
+  ['OUT_FOR_DELIVERY', 'Out for Delivery'],
+  ['DELIVERED', 'Food Delivered'],
 ];
 
 // The order's progress as a timeline; the time comes from the status history saved by the server.

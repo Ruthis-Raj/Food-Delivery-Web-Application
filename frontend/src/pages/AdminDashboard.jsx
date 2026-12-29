@@ -63,7 +63,6 @@ export default function AdminDashboard() {
       </section>
 
       <div className='row-actions'>
-        <Link to='/manage-orders' className='btn'>View orders</Link>
         <Link to='/coupons' className='btn btn-outline'>Coupons</Link>
       </div>
     </div>

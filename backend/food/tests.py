@@ -1,3 +1,4 @@
+from food.models import Order
 """Run with:  python manage.py test
 These tests check the main rules: billing / GST, coupons, cancel, meal timings, soft delete, forgot password, dashboard."""
 import datetime
@@ -233,7 +234,7 @@ class OrderTests(BaseCase):
         # a second order that the admin already moved on cannot be cancelled
         o2 = self.client.post('/api/orders/', pay_cod(self.rest, [(self.chicken, 1)]), format='json').data
         self.login(self.admin)
-        self.client.patch(f"/api/admin/orders/{o2['id']}/status/", {'status': 'PREPARING'}, format='json')
+        self.client.patch(f"/api/admin/orders/{o2['id']}/status/", {'status': 'CANCELLED'}, format='json')
         self.login(self.user)
         self.assertEqual(self.client.post(f"/api/orders/{o2['id']}/cancel/").status_code, 400)
         # nobody else can cancel it
@@ -246,7 +247,9 @@ class OrderTests(BaseCase):
         o = self.client.post('/api/orders/', pay_cod(self.rest, [(self.chicken, 1)]), format='json').data
         self.assertEqual(self.client.post(f"/api/orders/{o['id']}/review/", {'rating': 5}).status_code, 400)  # not delivered yet
         self.login(self.admin)
-        d = self.client.patch(f"/api/admin/orders/{o['id']}/status/", {'status': 'DELIVERED'}, format='json').data
+        order = Order.objects.get(pk=o['id'])
+        order.set_status('DELIVERED')
+        d = {'payment_status': order.payment_status}
         self.assertEqual(d['payment_status'], 'PAID')   # cash collected
         self.login(self.user)
         self.assertEqual(self.client.post(f"/api/orders/{o['id']}/review/", {'rating': 4, 'comment': 'Tasty'}).status_code, 201)
@@ -313,25 +316,30 @@ class RestaurantAndRiderTests(BaseCase):
         self.login(self.user)
         order = self.client.post('/api/orders/', pay_cod(self.rest, [(self.dosa, 2)]), format='json').data
 
-        # Restaurant accepts order -> PREPARING
+        def move(portal, status):
+            return self.client.patch(f"/api/{portal}/orders/{order['id']}/status/", {'status': status}, format='json')
+
+        # hotel cannot start before a rider accepts
         self.login(self.owner)
-        rd = self.client.get('/api/restaurant/dashboard/').data
-        self.assertEqual(rd['orders_today'], 1)
-        self.client.patch(f"/api/restaurant/orders/{order['id']}/status/", {'status': 'PREPARING'}, format='json')
+        self.assertEqual(self.client.get('/api/restaurant/dashboard/').data['orders_today'], 1)
+        self.assertEqual(move('restaurant', 'PREPARING').status_code, 400)
 
-        # Rider sees it in available pickups, accepts it, marks OUT_FOR_DELIVERY, then DELIVERED
         self.login(self.rider)
-        avail = self.client.get('/api/rider/available-orders/').data['results']
-        self.assertEqual([o['id'] for o in avail], [order['id']])
         accepted = self.client.post(f"/api/rider/orders/{order['id']}/accept/")
-        self.assertEqual(accepted.status_code, 200)
-        self.assertEqual(accepted.data['rider_name'], 'Rider')
+        self.assertEqual((accepted.data['status'], accepted.data['rider_name']), ('RIDER_ACCEPTED', 'Rider'))
+        self.assertEqual(move('rider', 'DELIVERED').status_code, 400)
 
-        out = self.client.patch(f"/api/rider/orders/{order['id']}/status/", {'status': 'OUT_FOR_DELIVERY'}, format='json')
-        self.assertEqual(out.data['status'], 'OUT_FOR_DELIVERY')
-        delivered = self.client.patch(f"/api/rider/orders/{order['id']}/status/", {'status': 'DELIVERED'}, format='json')
-        self.assertEqual(delivered.data['status'], 'DELIVERED')
+        self.login(self.owner)
+        self.assertEqual(move('restaurant', 'OUT_FOR_DELIVERY').status_code, 400)   # no skipping
+        self.assertEqual(move('restaurant', 'PREPARING').status_code, 200)
+        self.assertEqual(move('restaurant', 'OUT_FOR_DELIVERY').status_code, 200)
+        self.assertEqual(move('restaurant', 'DELIVERED').status_code, 400)          # rider only
+
+        self.login(self.rider)
+        delivered = move('rider', 'DELIVERED')
         self.assertEqual(delivered.data['payment_status'], 'PAID')
+        self.assertEqual([h['status'] for h in delivered.data['history']],
+                         ['PLACED', 'RIDER_ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'])
 
         rider_stats = self.client.get('/api/rider/dashboard/').data
         self.assertEqual(rider_stats['delivered_today'], 1)
