@@ -3,3 +3,7 @@ djangorestframework
 django-cors-headers
 djangorestframework-simplejwt
 Pillow
+gunicorn
+whitenoise
+dj-database-url
+psycopg[binary]
