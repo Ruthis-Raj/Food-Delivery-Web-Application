@@ -17,17 +17,19 @@ export function Bill({ order }) {
       </div>
       <p className='bill-addr'><small>Deliver to</small> {order.address}</p>
 
-      <table className='bill-table'>
-        <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead>
-        <tbody>
-          {order.items.map((i, idx) => (
-            <tr key={idx}>
-              <td>{i.item_name}</td><td>{i.quantity}</td><td>Rs. {i.price}</td>
-              <td>Rs. {(Number(i.price) * i.quantity).toFixed(2)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className='bill-table-wrap'>
+        <table className='bill-table'>
+          <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead>
+          <tbody>
+            {order.items.map((i, idx) => (
+              <tr key={idx}>
+                <td>{i.item_name}</td><td>{i.quantity}</td><td>Rs. {i.price}</td>
+                <td>Rs. {(Number(i.price) * i.quantity).toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <div className='bill-lines'>
         <div><span>Food total</span><span>Rs. {order.subtotal}</span></div>

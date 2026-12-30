@@ -1,16 +1,24 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { getRole, clearLogin, homeForRole, loginForRole } from '../api';
 
 export default function Navbar() {
   const { cart, clearCart } = useCart();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
   const role = getRole();
   const username = sessionStorage.getItem('username');
   const count = cart.reduce((sum, c) => sum + c.qty, 0);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
   const logout = () => {
     const prevRole = role;
+    setMenuOpen(false);
     clearLogin();
     clearCart();
     navigate(loginForRole(prevRole));
@@ -22,7 +30,18 @@ export default function Navbar() {
         <span className='brand-badge'>🍽️</span>
         Food<span>Express</span>
       </Link>
-      <div className='nav-links'>
+      <button
+        type='button'
+        className={`nav-toggle${menuOpen ? ' open' : ''}`}
+        aria-label='Toggle navigation menu'
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((o) => !o)}
+      >
+        <span />
+        <span />
+        <span />
+      </button>
+      <div className={`nav-links${menuOpen ? ' open' : ''}`}>
         {role === 'restaurant' ? (
           <>
             <Link to='/restaurant/dashboard'>Dashboard</Link>
